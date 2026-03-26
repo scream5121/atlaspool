@@ -600,7 +600,11 @@ async function refreshData() {
       '<div class="error-banner">\u26A0 Failed to load: '+escHtml(e.message)+'</div>';
   }
 }
+var lastManualRefresh = 0;
 function triggerRefresh() {
+  var now = Date.now();
+  if (now - lastManualRefresh < 5000) return; // debounce: 5s minimum between manual taps
+  lastManualRefresh = now;
   clearInterval(autoRefreshTimer);
   refreshData();
   startAutoRefresh();
@@ -662,7 +666,6 @@ function showDashboard(address) {
 
 // INIT
 (function() {
-  var hasBridge = !!window.AndroidBridge;
   var saved = Storage.getAddress();
   var valid = saved ? validateBtcAddress(saved) : false;
   if (saved && valid) {

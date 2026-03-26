@@ -7,9 +7,10 @@
 gradle/wrapper/gradle-wrapper.jar
 local.properties
 
-# Signing - never commit keystores
+# Signing - never commit keystores or passwords
 *.keystore
 *.jks
+keystore.properties
 
 # IDE
 .idea/

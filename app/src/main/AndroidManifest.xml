@@ -20,6 +20,8 @@
             android:configChanges="screenSize|orientation|keyboardHidden"
             android:exported="true"
             android:label="AtlasPool"
+            android:taskAffinity=""
+            android:allowTaskReparenting="false"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

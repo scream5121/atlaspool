@@ -145,7 +145,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    public class AddressBridge {
+    private class AddressBridge {
 
         @JavascriptInterface
         public String loadAddress() {
