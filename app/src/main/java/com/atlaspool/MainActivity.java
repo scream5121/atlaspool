@@ -1,4 +1,4 @@
-package com.poolmonitor;
+package com.atlaspool;
 
 import android.app.Activity;
 import android.content.SharedPreferences;
@@ -16,14 +16,15 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import com.atlaspool.BuildConfig;
 
 public class MainActivity extends Activity {
 
-    private static final String TAG = "PoolMonitor";
-    private static final String PREFS_NAME = "PoolMonitorPrefs";
+    private static final String TAG = "AtlasPool";
+    private static final String PREFS_NAME = "AtlasPoolPrefs";
     private static final String PREF_ADDRESS = "btc_address";
     private static final String[] ALLOWED_HOSTS = {
-        "public-pool.io",
+        "w9hv08n3kh.execute-api.us-east-1.amazonaws.com",
         "mempool.space",
         "api.coingecko.com"
     };
@@ -90,8 +91,8 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setLoadsImagesAutomatically(true);
 
-        // No remote debugging
-        WebView.setWebContentsDebuggingEnabled(false);
+        // Remote debugging enabled only in debug builds
+        WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG);
     }
 
     private class SecureWebViewClient extends WebViewClient {

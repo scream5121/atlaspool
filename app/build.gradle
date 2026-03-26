@@ -2,32 +2,45 @@ plugins {
     id 'com.android.application'
 }
 
+// Load signing credentials from keystore.properties (never commit that file)
+def keystorePropsFile = rootProject.file("keystore.properties")
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystoreProps.load(new FileInputStream(keystorePropsFile))
+}
+
 android {
-    namespace 'com.poolmonitor'
+    namespace 'com.atlaspool'
     compileSdk 34
 
     defaultConfig {
-        applicationId "com.poolmonitor"
+        applicationId "com.atlaspool"
         minSdk 24
         targetSdk 34
         versionCode 1
-        versionName "1.0"
+        versionName "1.0.0"
     }
 
     signingConfigs {
         release {
-            storeFile file("poolmonitor.keystore")
-            storePassword "poolmonitor123"
-            keyAlias "poolmonitor"
-            keyPassword "poolmonitor123"
+            storeFile file(keystoreProps['storeFile'] ?: 'atlaspool.keystore')
+            storePassword keystoreProps['storePassword'] ?: ''
+            keyAlias keystoreProps['keyAlias'] ?: 'atlaspool'
+            keyPassword keystoreProps['keyPassword'] ?: ''
         }
     }
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig signingConfigs.release
         }
+    }
+
+    buildFeatures {
+        buildConfig true
     }
 
     compileOptions {

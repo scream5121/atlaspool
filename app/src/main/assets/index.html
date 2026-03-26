@@ -7,10 +7,10 @@
   content="default-src 'none';
            script-src 'unsafe-inline';
            style-src 'unsafe-inline';
-           connect-src https://public-pool.io:40557 https://mempool.space https://api.coingecko.com;
+           connect-src https://w9hv08n3kh.execute-api.us-east-1.amazonaws.com https://mempool.space https://api.coingecko.com;
            img-src data:;
            font-src data:;">
-<title>BitPool</title>
+<title>AtlasPool</title>
 <style>
   :root {
     --bg: #0d1117;
@@ -50,7 +50,7 @@
   #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   /* SETUP */
-  #setup { display: flex; flex-direction: column; min-height: 100vh; }
+  #setup.active { display: flex; flex-direction: column; min-height: 100vh; }
   .setup-hero {
     background: linear-gradient(160deg, #161b22 0%, #0d1117 100%);
     border-bottom: 1px solid var(--border);
@@ -172,8 +172,8 @@
 <div id="setup" class="screen">
   <div class="setup-hero">
     <span class="logo-emoji">&#x26CF;&#xFE0F;</span>
-    <div class="app-name">BitPool</div>
-    <div class="app-sub">public-pool.io solo mining monitor</div>
+    <div class="app-name">AtlasPool</div>
+    <div class="app-sub">atlaspool.io solo mining monitor</div>
   </div>
   <div class="setup-body">
     <div class="card">
@@ -188,7 +188,7 @@
       <button class="btn-primary" id="save-btn" onclick="handleSave()" disabled>Start Monitoring &rarr;</button>
     </div>
     <div class="info-box">&#x1F512; Your address is stored locally on this device only. No accounts, no servers, no tracking.</div>
-    <div class="setup-footer">BitPool &middot; Data from public-pool.io &middot; No affiliation</div>
+    <div class="setup-footer">AtlasPool &middot; Data from atlaspool.io &middot; No affiliation</div>
   </div>
 </div>
 
@@ -196,7 +196,7 @@
 <div id="dashboard" class="screen">
   <div class="page-header">
     <div>
-      <div class="title">&#x26CF;&#xFE0F; BitPool</div>
+      <div class="title">&#x26CF;&#xFE0F; AtlasPool</div>
       <div class="subtitle" id="hdr-addr"></div>
     </div>
     <div class="header-right">
@@ -248,25 +248,21 @@
     <div class="settings-card">
       <div class="settings-row">
         <div class="settings-row-label">Version</div>
-        <div class="settings-row-value">v1.1.1</div>
+        <div class="settings-row-value">v1.0.0</div>
       </div>
       <div class="settings-row">
         <div class="settings-row-label">Pool</div>
-        <div class="settings-row-value">public-pool.io</div>
+        <div class="settings-row-value">atlaspool.io</div>
       </div>
       <div class="settings-row">
-        <div class="settings-row-label">Price Data</div>
-        <div class="settings-row-value">CoinGecko</div>
-      </div>
-      <div class="settings-row">
-        <div class="settings-row-label">Network Data</div>
-        <div class="settings-row-value">mempool.space</div>
+        <div class="settings-row-label">Data Source</div>
+        <div class="settings-row-value">atlaspool.io</div>
       </div>
     </div>
 
     <div class="settings-footer">
-      BitPool &middot; No affiliation with public-pool.io<br>
-      Data provided by CoinGecko API
+      AtlasPool &middot; No affiliation with atlaspool.io<br>
+      Price &amp; network data provided by atlaspool.io
     </div>
   </div>
 </div>
@@ -389,22 +385,23 @@ async function apiFetch(url, timeoutMs) {
 
 let currentAddress = '';
 
+// AtlasPool API base
+const ATLAS_API = 'https://w9hv08n3kh.execute-api.us-east-1.amazonaws.com/prod';
+
 async function fetchAll(address) {
   if (!validateBtcAddress(address)) throw new Error('Invalid address');
-  const [cR, pR, dR, rR, prR] = await Promise.allSettled([
-    apiFetch('https://public-pool.io:40557/api/client/' + encodeURIComponent(address)),
-    apiFetch('https://public-pool.io:40557/api/pool'),
+  const [dR, diffR, retargetR, priceR] = await Promise.allSettled([
+    apiFetch(ATLAS_API + '/api/v2/dashboard/' + encodeURIComponent(address)),
     apiFetch('https://mempool.space/api/v1/mining/hashrate/1d'),
     apiFetch('https://mempool.space/api/v1/difficulty-adjustment'),
     apiFetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd,cad')
   ]);
   return {
-    client:      cR.status==='fulfilled'  ? cR.value  : null,
-    pool:        pR.status==='fulfilled'  ? pR.value  : null,
-    diff:        dR.status==='fulfilled'  ? dR.value  : null,
-    retarget:    rR.status==='fulfilled'  ? rR.value  : null,
-    price:       prR.status==='fulfilled' ? prR.value : null,
-    clientError: cR.status==='rejected'   ? cR.reason?.message : null
+    dashboard:  dR.status==='fulfilled'       ? dR.value       : null,
+    diff:       diffR.status==='fulfilled'    ? diffR.value    : null,
+    retarget:   retargetR.status==='fulfilled'? retargetR.value: null,
+    price:      priceR.status==='fulfilled'   ? priceR.value   : null,
+    dashError:  dR.status==='rejected'        ? dR.reason?.message : null
   };
 }
 
@@ -430,23 +427,26 @@ function fmtDiff(d) {
   if (d>=1e3)  return (d/1e3).toFixed(2)+'K';
   return d.toFixed(2);
 }
-function fmtUptime(iso) {
-  if (!iso) return '\u2014';
-  const s = Math.floor((Date.now()-new Date(iso))/1000);
-  const d = Math.floor(s/86400), h = Math.floor((s%86400)/3600), m = Math.floor((s%3600)/60);
-  if (d>0) return d+'d '+h+'h '+m+'m';
-  if (h>0) return h+'h '+m+'m';
-  return m+'m';
-}
-function isOnline(iso) { return iso && (Date.now()-new Date(iso)) < 3*60*1000; }
-function fmtLastSeen(iso) {
-  if (!iso) return '\u2014';
-  const s = Math.floor((Date.now()-new Date(iso))/1000);
+
+// Unix-timestamp helpers (AtlasPool returns seconds since epoch)
+function isOnlineTs(ts)    { return ts && (Date.now()/1000 - ts) < 180; }
+function fmtLastSeenTs(ts) {
+  if (!ts) return '\u2014';
+  const s = Math.floor(Date.now()/1000 - ts);
   if (s<10) return 'just now';
   if (s<60) return s+'s ago';
   if (s<3600) return Math.floor(s/60)+'m ago';
   return Math.floor(s/3600)+'h ago';
 }
+function fmtUptimeTs(ts) {
+  if (!ts) return '\u2014';
+  const s = Math.floor(Date.now()/1000 - ts);
+  const d = Math.floor(s/86400), h = Math.floor((s%86400)/3600), m = Math.floor((s%3600)/60);
+  if (d>0) return d+'d '+h+'h '+m+'m';
+  if (h>0) return h+'h '+m+'m';
+  return m+'m';
+}
+
 function calcExpected(myH, netDiff) {
   if (!myH||!netDiff||myH===0) return null;
   const secs = (netDiff*Math.pow(2,32))/myH;
@@ -465,13 +465,22 @@ function calcProb(myH, netDiff) {
 }
 function fmtMoney(n) { return parseInt(n).toLocaleString('en-CA'); }
 
+// Worker display name: use part after "." if present, else shorten wallet address
+function workerDisplayName(name) {
+  if (!name) return '\u2014';
+  const dot = name.indexOf('.');
+  if (dot >= 0) return name.slice(dot + 1);
+  if (name.length > 20) return name.slice(0,8)+'\u2026'+name.slice(-6);
+  return name;
+}
+
 // RENDER DASHBOARD
 function renderDashboard(data) {
-  const { client, pool, diff, retarget, price, clientError } = data;
-  const workers  = (client&&client.workers) ? client.workers : [];
-  const totalH   = workers.reduce(function(s,w){ return s+parseFloat(w.hashRate||0); }, 0);
-  const onlineW  = workers.filter(function(w){ return isOnline(w.lastSeen); });
-  const netDiff  = diff ? (diff.currentDifficulty||diff.difficulty) : null;
+  const { dashboard, diff, retarget, price, dashError } = data;
+  const workers  = (dashboard && dashboard.workers) ? dashboard.workers : [];
+  const totalH   = dashboard ? parseFloat(dashboard.currentHashrate || 0) : 0;
+  const onlineW  = workers.filter(function(w){ return w.isActive; });
+  const netDiff  = diff ? (diff.currentDifficulty || diff.difficulty) : null;
   const expected = calcExpected(totalH, netDiff);
   const prob     = calcProb(totalH, netDiff);
   const btcUsd   = price ? price.bitcoin.usd : null;
@@ -481,60 +490,78 @@ function renderDashboard(data) {
   const rateStr  = rate >= 60 ? (rate/60)+'m' : rate+'s';
 
   let html = '';
-  if (clientError) html += '<div class="error-banner">\u26A0 '+escHtml(clientError)+'</div>';
+  if (dashError) html += '<div class="error-banner">\u26A0 '+escHtml(dashError)+'</div>';
 
+  // MY MINERS
   html += '<div class="section-hdr"><span>MY MINERS</span></div>';
-  html += '<div class="row"><div class="stat-card"><div class="stat-label">TOTAL HASHRATE</div><div class="stat-value c-orange">'+escHtml(fmtHash(totalH))+'</div></div>';
-  html += '<div class="stat-card"><div class="stat-label">ACTIVE WORKERS</div><div class="stat-value '+(onlineW.length>0?'c-green':'c-red')+'">'+onlineW.length+' / '+workers.length+'</div></div></div>';
-  html += '<div class="row"><div class="stat-card"><div class="stat-label">ALL-TIME BEST DIFF</div><div class="stat-value c-purple">'+escHtml(fmtDiff(client&&client.bestDifficulty))+'</div></div>';
-  html += '<div class="stat-card"><div class="stat-label">WORKERS REGISTERED</div><div class="stat-value c-blue">'+(client&&client.workersCount!=null?client.workersCount:'\u2014')+'</div></div></div>';
+  html += '<div class="row">';
+  html += '<div class="stat-card"><div class="stat-label">TOTAL HASHRATE</div><div class="stat-value c-orange">'+escHtml(fmtHash(totalH))+'</div></div>';
+  html += '<div class="stat-card"><div class="stat-label">ACTIVE WORKERS</div><div class="stat-value '+(onlineW.length>0?'c-green':'c-red')+'">'+onlineW.length+' / '+workers.length+'</div></div>';
+  html += '</div>';
+  html += '<div class="row">';
+  html += '<div class="stat-card"><div class="stat-label">ALL-TIME BEST DIFF</div><div class="stat-value c-purple">'+escHtml(fmtDiff(dashboard&&dashboard.bestShare?dashboard.bestShare.difficulty:null))+'</div></div>';
+  html += '<div class="stat-card"><div class="stat-label">POOL SHARE</div><div class="stat-value c-blue">'+(dashboard&&dashboard.poolContribution?(dashboard.poolContribution*100).toFixed(6)+'%':'\u2014')+'</div></div>';
+  html += '</div>';
 
-  if (workers.length===0) html += '<div class="empty-card">No active workers found for this address.</div>';
+  if (workers.length === 0) {
+    html += '<div class="empty-card">No active workers found for this address.</div>';
+  }
   workers.forEach(function(w) {
-    var online = isOnline(w.lastSeen);
-    html += '<div class="worker-card"><div class="worker-header"><div><div class="worker-session">'+escHtml(w.sessionId)+'</div><div class="worker-name">'+escHtml(w.name)+'</div></div>';
-    html += '<div class="status-badge '+(online?'status-online':'status-offline')+'"><div class="status-dot" style="background:'+(online?'var(--green)':'var(--red)')+'"></div>'+(online?'ONLINE':'OFFLINE')+'</div></div>';
+    var online = w.isActive;
+    var dispName = workerDisplayName(w.name);
+    html += '<div class="worker-card">';
+    html += '<div class="worker-header"><div>';
+    html += '<div class="worker-session">'+escHtml(dispName)+'</div>';
+    if (w.userAgent) html += '<div class="worker-name">'+escHtml(w.userAgent)+'</div>';
+    html += '</div>';
+    html += '<div class="status-badge '+(online?'status-online':'status-offline')+'"><div class="status-dot" style="background:'+(online?'var(--green)':'var(--red)')+'"></div>'+(online?'ONLINE':'OFFLINE')+'</div>';
+    html += '</div>';
     html += '<div class="worker-stats">';
-    html += '<div class="worker-stat"><div class="worker-stat-label">HASHRATE</div><div class="worker-stat-value c-orange">'+escHtml(fmtHash(w.hashRate))+'</div></div>';
-    html += '<div class="worker-stat"><div class="worker-stat-label">BEST DIFF</div><div class="worker-stat-value c-purple">'+escHtml(fmtDiff(w.bestDifficulty))+'</div></div>';
-    html += '<div class="worker-stat"><div class="worker-stat-label">UPTIME</div><div class="worker-stat-value c-blue">'+escHtml(fmtUptime(w.startTime))+'</div></div>';
-    html += '<div class="worker-stat"><div class="worker-stat-label">LAST SEEN</div><div class="worker-stat-value '+(online?'c-green':'c-sub')+'">'+escHtml(fmtLastSeen(w.lastSeen))+'</div></div>';
+    html += '<div class="worker-stat"><div class="worker-stat-label">HASHRATE</div><div class="worker-stat-value c-orange">'+escHtml(fmtHash(w.currentHashrate))+'</div></div>';
+    html += '<div class="worker-stat"><div class="worker-stat-label">BEST DIFF</div><div class="worker-stat-value c-purple">'+escHtml(fmtDiff(w.bestShare?w.bestShare.difficulty:null))+'</div></div>';
+    html += '<div class="worker-stat"><div class="worker-stat-label">UPTIME</div><div class="worker-stat-value c-blue">'+escHtml(fmtUptimeTs(w.firstSeen))+'</div></div>';
+    html += '<div class="worker-stat"><div class="worker-stat-label">LAST SEEN</div><div class="worker-stat-value '+(online?'c-green':'c-sub')+'">'+escHtml(fmtLastSeenTs(w.lastSeen))+'</div></div>';
     html += '</div></div>';
   });
 
+  // LOTTERY ODDS
   html += '<div class="section-hdr"><span>LOTTERY ODDS</span></div>';
-  html += '<div class="row"><div class="stat-card"><div class="stat-label">CHANCE PER DAY</div><div class="stat-value c-yellow">'+(prob?prob.pctDay+'%':'\u2014')+'</div></div>';
-  html += '<div class="stat-card"><div class="stat-label">CHANCE PER YEAR</div><div class="stat-value c-yellow">'+(prob?prob.pctYear+'%':'\u2014')+'</div></div></div>';
+  html += '<div class="row">';
+  html += '<div class="stat-card"><div class="stat-label">CHANCE PER DAY</div><div class="stat-value c-yellow">'+(prob?prob.pctDay+'%':'\u2014')+'</div></div>';
+  html += '<div class="stat-card"><div class="stat-label">CHANCE PER YEAR</div><div class="stat-value c-yellow">'+(prob?prob.pctYear+'%':'\u2014')+'</div></div>';
+  html += '</div>';
   html += '<div class="row"><div class="stat-card full"><div class="stat-label">EXPECTED WAIT</div><div class="stat-value lg c-orange">'+(expected?escHtml(expected.fmt):'\u2014')+'</div>';
   html += '<div class="stat-sub">'+(expected?expected.years.toFixed(1)+' years on average':'Calculating...')+'</div></div></div>';
 
-  if (btcUsd&&btcCad) {
+  // BLOCK REWARD VALUE
+  if (btcUsd && btcCad) {
     html += '<div class="section-hdr"><span>BLOCK REWARD VALUE</span></div>';
-    html += '<div class="row"><div class="stat-card"><div class="stat-label">IN USD</div><div class="stat-value c-green">$'+fmtMoney(BTC*btcUsd)+'</div><div class="stat-sub">'+BTC+' BTC</div></div>';
-    html += '<div class="stat-card"><div class="stat-label">IN CAD</div><div class="stat-value c-green">$'+fmtMoney(BTC*btcCad)+'</div><div class="stat-sub">Canadian dollars</div></div></div>';
-    html += '<div class="row"><div class="stat-card"><div class="stat-label">BTC PRICE (USD)</div><div class="stat-value c-orange">$'+fmtMoney(btcUsd)+'</div></div>';
-    html += '<div class="stat-card"><div class="stat-label">BTC PRICE (CAD)</div><div class="stat-value c-orange">$'+fmtMoney(btcCad)+'</div></div></div>';
+    html += '<div class="row">';
+    html += '<div class="stat-card"><div class="stat-label">IN USD</div><div class="stat-value c-green">$'+fmtMoney(BTC*btcUsd)+'</div><div class="stat-sub">'+BTC+' BTC</div></div>';
+    html += '<div class="stat-card"><div class="stat-label">IN CAD</div><div class="stat-value c-green">$'+fmtMoney(BTC*btcCad)+'</div><div class="stat-sub">Canadian dollars</div></div>';
+    html += '</div>';
+    html += '<div class="row">';
+    html += '<div class="stat-card"><div class="stat-label">BTC PRICE (USD)</div><div class="stat-value c-orange">$'+fmtMoney(btcUsd)+'</div></div>';
+    html += '<div class="stat-card"><div class="stat-label">BTC PRICE (CAD)</div><div class="stat-value c-orange">$'+fmtMoney(btcCad)+'</div></div>';
+    html += '</div>';
   }
 
+  // NETWORK & POOL
   html += '<div class="section-hdr"><span>NETWORK &amp; POOL</span></div>';
-  html += '<div class="row"><div class="stat-card"><div class="stat-label">BLOCK HEIGHT</div><div class="stat-value c-blue">'+(pool&&pool.blockHeight?pool.blockHeight.toLocaleString():'\u2014')+'</div></div>';
-  html += '<div class="stat-card"><div class="stat-label">POOL FEE</div><div class="stat-value c-blue">'+(pool?pool.fee+'%':'\u2014')+'</div><div class="stat-sub">solo mining</div></div></div>';
-  html += '<div class="row"><div class="stat-card"><div class="stat-label">POOL HASHRATE</div><div class="stat-value c-sub">'+(pool?escHtml(fmtHash(pool.totalHashRate)):'\u2014')+'</div></div>';
-  html += '<div class="stat-card"><div class="stat-label">POOL MINERS</div><div class="stat-value c-sub">'+(pool&&pool.totalMiners?pool.totalMiners.toLocaleString():'\u2014')+'</div></div></div>';
-
+  html += '<div class="row">';
+  html += '<div class="stat-card"><div class="stat-label">BLOCK HEIGHT</div><div class="stat-value c-blue">'+(diff&&diff.blockHeight?diff.blockHeight.toLocaleString():'\u2014')+'</div></div>';
+  html += '<div class="stat-card"><div class="stat-label">POOL FEE</div><div class="stat-value c-blue">2%</div><div class="stat-sub">solo mining</div></div>';
+  html += '</div>';
   if (netDiff) {
     html += '<div class="row"><div class="stat-card full"><div class="stat-label">NETWORK DIFFICULTY</div><div class="stat-value lg c-sub">'+escHtml(fmtDiff(netDiff))+'</div></div></div>';
   }
-  if (retarget&&retarget.remainingBlocks!=null) {
-    var dc = retarget.difficultyChange||0;
+  if (retarget && retarget.remainingBlocks != null) {
+    var dc = retarget.difficultyChange || 0;
     html += '<div class="row"><div class="stat-card"><div class="stat-label">BLOCKS TO RETARGET</div><div class="stat-value c-yellow">'+retarget.remainingBlocks+'</div></div>';
     html += '<div class="stat-card"><div class="stat-label">RETARGET CHANGE</div><div class="stat-value '+(dc>=0?'c-red':'c-green')+'">'+(dc>=0?'+':'')+dc.toFixed(2)+'%</div></div></div>';
   }
-  if (totalH>0&&pool&&pool.totalHashRate) {
-    html += '<div class="row"><div class="stat-card full"><div class="stat-label">YOUR SHARE OF POOL</div><div class="stat-value lg c-purple">'+(totalH/pool.totalHashRate*100).toFixed(6)+'%</div></div></div>';
-  }
 
-  html += '<div class="dash-footer">Tap \u21BB to refresh &middot; Auto-refreshes every '+rateStr+'<br>Data: public-pool.io &middot; mempool.space &middot; CoinGecko</div>';
+  html += '<div class="dash-footer">Tap \u21BB to refresh &middot; Auto-refreshes every '+rateStr+'<br>Miner data: atlaspool.io &middot; Network: mempool.space &middot; Price: CoinGecko</div>';
   document.getElementById('dash-content').innerHTML = html;
 }
 
@@ -635,8 +662,10 @@ function showDashboard(address) {
 
 // INIT
 (function() {
+  var hasBridge = !!window.AndroidBridge;
   var saved = Storage.getAddress();
-  if (saved && validateBtcAddress(saved)) {
+  var valid = saved ? validateBtcAddress(saved) : false;
+  if (saved && valid) {
     showDashboard(saved);
   } else {
     showScreen('setup');

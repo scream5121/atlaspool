@@ -7,15 +7,15 @@
         </trust-anchors>
     </base-config>
 
-    <!-- Whitelist: public-pool.io -->
+    <!-- Whitelist: AtlasPool AWS API Gateway (miner dashboard data) -->
     <domain-config cleartextTrafficPermitted="false">
-        <domain includeSubdomains="false">public-pool.io</domain>
+        <domain includeSubdomains="false">w9hv08n3kh.execute-api.us-east-1.amazonaws.com</domain>
         <trust-anchors>
             <certificates src="system"/>
         </trust-anchors>
     </domain-config>
 
-    <!-- Whitelist: mempool.space -->
+    <!-- Whitelist: mempool.space (block height, difficulty, retarget) -->
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="false">mempool.space</domain>
         <trust-anchors>
@@ -23,7 +23,7 @@
         </trust-anchors>
     </domain-config>
 
-    <!-- Whitelist: CoinGecko -->
+    <!-- Whitelist: CoinGecko (BTC price) -->
     <domain-config cleartextTrafficPermitted="false">
         <domain includeSubdomains="false">api.coingecko.com</domain>
         <trust-anchors>
